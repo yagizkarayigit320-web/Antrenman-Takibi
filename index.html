@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Upper / Lower Takip</title>
+  <link id="pwa-manifest" rel="manifest" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --border: #273549;
+      --success: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px 14px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .status-bar {
+      font-size: 0.76rem;
+      color: var(--success);
+      margin-bottom: 14px;
+      min-height: 18px;
+    }
+
+    .day-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .day-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+
+    .day-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .day-count {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .exercise-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .exercise-row:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+
+    .ex-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ex-name {
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .ex-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .step-btn {
+      width: 38px;
+      height: 40px;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.9rem;
+      display: grid;
+      place-items: center;
+    }
+
+    .step-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .weight-box {
+      min-width: 74px;
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 0 6px;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      line-height: 40px;
+      height: 40px;
+    }
+
+    .unit {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Antrenman Kilo Takibi</h1>
+        <div class="subtitle">Her hareket tek kayıtta • Otomatik kayıtlı</div>
+      </div>
+      <div class="actions">
+        <button id="export-btn" type="button">Yedekle</button>
+        <button id="reset-btn" type="button">Sıfırla</button>
+      </div>
+    </header>
+
+    <div id="status-bar" class="status-bar">Tüm veriler cihazda kayıtlı.</div>
+    <div id="days-container"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "upper_lower_tracker_v1";
+
+    const DAYS = [
+      {
+        title: "PAZARTESİ - Upper A (Üst Vücut)",
+        exercises: [
+          { id: "incline_db_press", name: "Incline Dumbbell Press", sets: "3x6-8 (90 sn)", min: 15, step: 5, unit: "kg" },
+          { id: "machine_shoulder_press", name: "Machine Shoulder Press", sets: "3x6-8 (90 sn)", min: 10, step: 5, unit: "kg" },
+          { id: "peck_deck", name: "Peck Deck", sets: "3x10-12 (60 sn)", min: 30, step: 5, unit: "kg" },
+          { id: "lateral_raise", name: "Lateral Raise", sets: "4x12-15 (60 sn)", min: 2.5, step: 2.5, unit: "kg" },
+          { id: "lat_pulldown", name: "Lat Pulldown", sets: "3x6-8 (90 sn)", min: 40, step: 5, unit: "kg" },
+          { id: "seated_cable_row", name: "Seated Cable Row", sets: "3x6-8 (90 sn)", min: 35, step: 5, unit: "kg" },
+          { id: "rope_pushdown", name: "Rope Pushdown", sets: "3x10-12 (60 sn)", min: 15, step: 5, unit: "kg" },
+          { id: "face_pull", name: "Face Pull", sets: "3x12-15 (60 sn)", min: 10, step: 5, unit: "kg" }
+        ]
+      },
+      {
+        title: "SALI - Lower A (Alt Vücut + Biceps)",
+        exercises: [
+          { id: "leg_press", name: "Leg Press", sets: "3x6-8 (2-3 dk)", min: 80, step: 10, unit: "kg" },
+          { id: "leg_extension", name: "Leg Extension", sets: "3x8-10 (60 sn)", min: 35, step: 5, unit: "kg" },
+          { id: "lying_leg_curl", name: "Lying Leg Curl", sets: "3x10-12 (60 sn)", min: 35, step: 5, unit: "kg" },
+          { id: "hammer_curl", name: "Hammer Curl", sets: "3x10-12 (60 sn)", min: 7.5, step: 2.5, unit: "kg" },
+          { id: "seated_biceps_curl", name: "Seated Biceps Curl", sets: "3x10-12 (60 sn)", min: 7.5, step: 2.5, unit: "kg" },
+          { id: "standing_calf_raise", name: "Standing Calf Raise", sets: "4x12-15 (60 sn)", min: 20, step: 5, unit: "kg" },
+          { id: "cable_crunch", name: "Cable Crunch", sets: "3x12-15 (60 sn)", min: 10, step: 5, unit: "kg" }
+        ]
+      },
+      {
+        title: "PERŞEMBE - Upper B (Üst Vücut)",
+        exercises: [
+          { id: "machine_bench_press", name: "Machine Bench Press", sets: "3x6-8 (90 sn)", min: 60, step: 5, unit: "kg" },
+          { id: "t_bar_row", name: "T-Bar Row", sets: "4x6-8 (90 sn)", min: 20, step: 5, unit: "kg" },
+          { id: "reverse_peck_deck", name: "Reverse Peck Deck", sets: "4x12 (60 sn)", min: 10, step: 5, unit: "kg" },
+          { id: "cable_overhead_triceps", name: "Cable Overhead Triceps Extension", sets: "3x10-12 (60 sn)", min: 10, step: 5, unit: "kg" }
+        ]
+      },
+      {
+        title: "CUMA - Lower B (Alt Vücut + Biceps)",
+        exercises: [
+          { id: "deadlift", name: "Deadlift", sets: "2x4 (3 dk)", min: 80, step: 10, unit: "kg" },
+          { id: "hack_squat", name: "Hack Squat", sets: "2x8-10 (90 sn)", min: 30, step: 5, unit: "kg" },
+          { id: "seated_leg_curl", name: "Seated Leg Curl", sets: "3x12-15 (60 sn)", min: 30, step: 5, unit: "kg" },
+          { id: "z_bar_curl", name: "Z Bar Curl", sets: "3x10-12 (60 sn)", min: 10, step: 2.5, unit: "kg" },
+          { id: "plank", name: "Plank", sets: "3x45-60 sn (60 sn)", min: 45, step: 5, unit: "sn" }
+        ]
+      }
+    ];
+
+    function getDefaultWeights() {
+      const defaults = {};
+      for (const day of DAYS) {
+        for (const ex of day.exercises) {
+          defaults[ex.id] = ex.min;
+        }
+      }
+      return defaults;
+    }
+
+    function loadWeights() {
+      const defaults = getDefaultWeights();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        const merged = { ...defaults };
+        for (const key of Object.keys(defaults)) {
+          if (typeof parsed[key] === "number" && !Number.isNaN(parsed[key])) {
+            merged[key] = parsed[key];
+          }
+        }
+        return merged;
+      } catch {
+        return defaults;
+      }
+    }
+
+    function saveWeights(weights) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(weights));
+      const statusEl = document.getElementById("status-bar");
+      const now = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      statusEl.textContent = `Kaydedildi (${now})`;
+    }
+
+    function formatValue(val) {
+      return Number.isInteger(val) ? String(val) : val.toFixed(1).replace(".", ",");
+    }
+
+    let weights = loadWeights();
+
+    function render() {
+      const container = document.getElementById("days-container");
+      container.innerHTML = "";
+
+      for (const day of DAYS) {
+        const section = document.createElement("section");
+        section.className = "day-section";
+
+        section.innerHTML = `
+          <div class="day-header">
+            <div class="day-title">${day.title}</div>
+            <div class="day-count">${day.exercises.length} hareket</div>
+          </div>
+        `;
+
+        for (const ex of day.exercises) {
+          const current = Math.max(ex.min, weights[ex.id] ?? ex.min);
+          weights[ex.id] = current;
+
+          const row = document.createElement("div");
+          row.className = "exercise-row";
+
+          row.innerHTML = `
+            <div class="ex-info">
+              <div class="ex-name">${ex.name}</div>
+              <div class="ex-meta">${ex.sets} • Artış: +${formatValue(ex.step)} ${ex.unit} (Min: ${formatValue(ex.min)} ${ex.unit})</div>
+            </div>
+            <div class="stepper">
+              <button class="step-btn dec-btn" type="button" aria-label="${ex.name} azalt">▼</button>
+              <div class="weight-box">${formatValue(current)}<span class="unit">${ex.unit}</span></div>
+              <button class="step-btn inc-btn" type="button" aria-label="${ex.name} artır">▲</button>
+            </div>
+          `;
+
+          row.querySelector(".dec-btn").addEventListener("click", () => {
+            const next = Math.max(ex.min, Number((weights[ex.id] - ex.step).toFixed(2)));
+            weights[ex.id] = next;
+            saveWeights(weights);
+            render();
+          });
+
+          row.querySelector(".inc-btn").addEventListener("click", () => {
+            const next = Number((weights[ex.id] + ex.step).toFixed(2));
+            weights[ex.id] = next;
+            saveWeights(weights);
+            render();
+          });
+
+          section.appendChild(row);
+        }
+
+        container.appendChild(section);
+      }
+    }
+
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      if (confirm("Tüm ağırlıkları başlangıç minimum değerlerine döndürmek istiyor musun?")) {
+        weights = getDefaultWeights();
+        saveWeights(weights);
+        render();
+      }
+    });
+
+    document.getElementById("export-btn").addEventListener("click", () => {
+      const lines = [];
+      for (const day of DAYS) {
+        lines.push(day.title);
+        for (const ex of day.exercises) {
+          lines.push(`- ${ex.name}: ${formatValue(weights[ex.id])} ${ex.unit}`);
+        }
+        lines.push("");
+      }
+      const text = lines.join("\n").trim();
+      navigator.clipboard?.writeText(text).then(() => {
+        document.getElementById("status-bar").textContent = "Güncel kilolar panoya kopyalandı.";
+      }).catch(() => {
+        alert(text);
+      });
+    });
+
+    const manifestData = {
+      name: "Antrenman Kilo Takibi",
+      short_name: "Kilo Takip",
+      start_url: ".",
+      display: "standalone",
+      background_color: "#0b1120",
+      theme_color: "#0f172a"
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: "application/json" });
+    document.getElementById("pwa-manifest").href = URL.createObjectURL(manifestBlob);
+
+    render();
+  </script>
+</body>
+</html>
